@@ -18,6 +18,11 @@ def parse_tab(tab_tekst):
             continue
 
         snaar_index = SNAAR_NAMEN.index(snaar_letter)
+        # Verwijder techniek-teken + de cijfers erachter (bv. 5b7 → 5, 3h5 → 3)
+        # Zo worden buig-/hammer-on-doelnoten niet als losse frets meegeteld
+        # en wordt voorkomen dat weggooien van het teken cijfers samenvoegt (5b7 → 57)
+        tab_inhoud = re.sub(r'[hbprs/\\~]\d*', '', tab_inhoud)
+        tab_inhoud = re.sub(r'[()]', '', tab_inhoud)
         fret_nummers = [int(f) for f in re.findall(r'\d+', tab_inhoud)]
                             
         for fret in fret_nummers:

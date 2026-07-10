@@ -4,6 +4,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), 'src'))
 
 from tab_parser import parse_tab, bouw_frequentiematrix
 from visualiser import teken_gitaarhals
+from key_detector import detecteer_key
 
 import streamlit as st
 
@@ -14,3 +15,6 @@ if st.button("Visualiseer"):
     matrix = bouw_frequentiematrix(noten)
     fig = teken_gitaarhals(matrix)
     st.pyplot(fig)
+
+    key, score = detecteer_key(matrix)
+    st.write(f"Gedetecteerde key: {key} ({score} noten matchen)")
