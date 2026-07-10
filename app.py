@@ -2,7 +2,7 @@ import sys
 import os
 sys.path.append(os.path.join(os.path.dirname(__file__), 'src'))
 
-from parser import parse_tab, bouw_frequentiematrix
+from tab_parser import parse_tab, bouw_frequentiematrix
 from visualiser import teken_gitaarhals
 
 import streamlit as st

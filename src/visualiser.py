@@ -15,6 +15,8 @@ def teken_gitaarhals(matrix, max_fret=24):
     ax.set_xlim(-0.5, max_fret + 0.5)
     ax.set_ylim(-0.5, 5.5)
     ax.invert_yaxis()
+    ax.set_yticks(range(6))
+    ax.set_yticklabels(['e', 'B', 'G', 'D', 'A', 'E'])
 
     # Enkele stip markers
     enkele_markers = [3, 5, 7, 9, 15, 17, 19, 21]
