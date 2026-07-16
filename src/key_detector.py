@@ -1,3 +1,5 @@
+import numpy as np
+
 NOTEN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 
 OPEN_SNAREN = ['E', 'B', 'G', 'D', 'A', 'E']  # hoog naar laag, index 0 = hoge e
@@ -18,53 +20,38 @@ def haal_gespeelde_noten_op(matrix):
                 noten[noot] = noten.get(noot, 0) + matrix[snaar][fret]
     return noten
 
-MAJEUR_INTERVALS = [0, 2, 4, 5, 7, 9, 11]
-MINEUR_INTERVALS = [0, 2, 3, 5, 7, 8, 10]
-
-def bouw_toonladders():
-    toonladders = {}
-    for i, grondnoot in enumerate(NOTEN):
-        majeur_noten = {NOTEN[(i + interval) % 12] for interval in MAJEUR_INTERVALS}
-        mineur_noten = {NOTEN[(i + interval) % 12] for interval in MINEUR_INTERVALS}
-        toonladders[f'{grondnoot} majeur'] = majeur_noten
-        toonladders[f'{grondnoot} mineur'] = mineur_noten
-    return toonladders
+# Krumhansl-Schmuckler toonladderprofielen (empirisch bepaalde nootgewichten per key)
+# Index 0 = rootnoot, elke stap is een halve toon hoger
+# Hogere waarde = die noot is karakteristieker voor de toonsoort
+KS_MAJEUR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
+KS_MINEUR = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
 
 def detecteer_key(matrix):
-    gespeelde_noten = haal_gespeelde_noten_op(matrix)  # dict {noot: frequentie}
-    toonladders = bouw_toonladders()
-    
-    # Vind de meest gespeelde noot
-    max_frequentie = 0
-    meest_gespeeld = None
-    for snaar in range(6):
-        for fret in range(matrix.shape[1]):
-            if matrix[snaar][fret] > max_frequentie:
-                max_frequentie = matrix[snaar][fret]
-                meest_gespeeld = fret_naar_noot(snaar, fret)
-    
-    beste_key = None
-    beste_score = 0
-    
-    for key, toonladder_noten in toonladders.items():
-        # Weeg overlap: tel de frequentie van elke noot die in de toonladder zit
-        overlap = sum(freq for noot, freq in gespeelde_noten.items() if noot in toonladder_noten)
-        # Bonuspunten als de meest gespeelde noot de rootnoot is
-        grondnoot = key.split()[0]
-        if grondnoot == meest_gespeeld:
-            overlap += 2
-        if overlap > beste_score:
-            beste_score = overlap
-            beste_key = key
-    
-    return beste_key, beste_score
+    gespeelde_noten = haal_gespeelde_noten_op(matrix)
 
-import numpy as np
+    # Bouw een 12-element pitch class vector (C=0 t/m B=11)
+    # Dit is een lijst van 12 getallen: hoe vaak elke noot (C t/m B) gespeeld is
+    pitch_vector = np.zeros(12)
+    for noot, freq in gespeelde_noten.items():
+        pitch_vector[NOTEN.index(noot)] += freq
 
-test_matrix = np.zeros((6, 25))
-test_matrix[0][0] = 5   # E
-test_matrix[0][5] = 1   # A
-test_matrix[2][4] = 1   # B
+    # Als er helemaal geen noten zijn, geef een lege lijst terug
+    if pitch_vector.sum() == 0:
+        return []
 
-key, score = detecteer_key(test_matrix)
-print(f"Gedetecteerde key: {key} ({score} noten matchen)")
+    # Bereken voor alle 24 mogelijke keys (12 rootnoten × majeur/mineur) de correlatie
+    # en sla elk resultaat op als tuple (correlatie, key-naam) in een lijst
+    scores = []
+    for i, grondnoot in enumerate(NOTEN):
+        for modus, profiel in [('majeur', KS_MAJEUR), ('mineur', KS_MINEUR)]:
+            # Roteer het profiel zodat index 0 overeenkomt met de rootnoot i
+            # Voorbeeld: voor D (index 2) schuift het profiel 2 posities op
+            geroteerd = np.roll(profiel, i)
+            # np.corrcoef geeft een 2×2 matrix; [0,1] is de correlatie tussen de twee vectoren
+            correlatie = np.corrcoef(pitch_vector, geroteerd)[0, 1]
+            scores.append((round(correlatie, 3), f'{grondnoot} {modus}'))
+
+    # Sorteer van hoog naar laag op correlatie en geef de beste 3 terug
+    # 'reverse=True' zorgt dat de hoogste score bovenaan staat
+    scores.sort(key=lambda x: x[0], reverse=True)
+    return scores[:3]
